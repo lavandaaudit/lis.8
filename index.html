@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IBONIRIUM · SPACE FOREST · ETERNAL</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            background: #000;
+            overflow: hidden;
+            font-family: monospace;
+            cursor: crosshair;
+        }
+
+        canvas {
+            position: fixed;
+            inset: 0;
+        }
+
+        #sensors {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 180px;
+            pointer-events: none;
+        }
+
+        #info {
+            position: fixed;
+            bottom: 12px;
+            left: 12px;
+            color: #9affc2;
+            font-size: 11px;
+            line-height: 1.5;
+            opacity: 0.9;
+            text-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
+            pointer-events: none;
+        }
+
+        #panel {
+            position: fixed;
+            bottom: 12px;
+            right: 12px;
+            max-width: 420px;
+            color: #c7ffd9;
+            font-size: 11px;
+            line-height: 1.5;
+            background: linear-gradient(to left, rgba(0, 0, 0, 0.75), transparent);
+            padding: 14px 18px;
+            text-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
+            pointer-events: none;
+        }
+
+        #cycle {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            color: #ffd700;
+            font-size: 13px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 14px;
+            border-radius: 4px;
+            pointer-events: none;
+        }
+
+        #treeInfo {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            border: 2px solid #0ff;
+            padding: 20px;
+            border-radius: 8px;
+            color: #0ff;
+            max-width: 400px;
+            display: none;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.5);
+        }
+
+        #treeInfo h3 {
+            margin-bottom: 10px;
+            color: #0ff;
+        }
+
+        #treeInfo .close {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            cursor: pointer;
+            font-size: 20px;
+            color: #f00;
+        }
+    </style>
+</head>
+
+<body>
+
+    <canvas id="stars"></canvas>
+    <canvas id="aurora"></canvas>
+    <canvas id="forestBack"></canvas>
+    <canvas id="forestMid"></canvas>
+    <canvas id="forestFront"></canvas>
+    <canvas id="sensors"></canvas>
+
+    <div id="info">
+        <b>IBONIRIUM · SPACE FOREST · ETERNAL</b><br>
+        Phase: <span id="phase">Growth</span> | Season: <span id="seasonName">Winter</span><br>
+        Cycle: <span id="cycleNum">1</span> | Day: <span id="day">–</span> / 13<br>
+        <br>
+        <b>☀ SOLAR DATA</b><br>
+        SSN: <span id="ssn">–</span><br>
+        Proton Flux: <span id="proton">–</span> pfu<br>
+        Recent Flare: <span id="flare">None</span><br>
+        <br>
+        <b>🌍 GEOMAGNETIC</b><br>
+        Kp Index: <span id="kp">–</span><br>
+        Solar Wind: <span id="wind">–</span> km/s<br>
+        Bz: <span id="bz">–</span> nT<br>
+        Electron Flux: <span id="electron">–</span><br>
+        <br>
+        <b>⚡ FOREST STATUS</b><br>
+        Radiation: <span id="rad">Low</span><br>
+        Storm Level: <span id="storm">Calm</span><br>
+        Aurora: <span id="aurora">Inactive</span><br>
+        Trees: <span id="treeCount">–</span>
+    </div>
+
+    <div id="panel">
+        <b>ВІЧНИЙ КОСМІЧНИЙ ЛІС</b><br>
+        Симуляція відліку часу від 01.01.2026.<br>
+        <br>
+        <b>Логіка:</b><br>
+        - Кожні 13 днів — мутація та поділ зрілих дерев.<br>
+        - Успадкування пам'яті минулих циклів.<br>
+        - 4 пори року впливають на метаболізм та спектр.<br>
+        - Щоденне збереження стану о 00:00.<br>
+        <br>
+        <b>Інтерактивність:</b><br>
+        - Рух миші → паралакс-ефект<br>
+        - Клік на дерево → генетичний аналіз
+    </div>
+
+    <div id="cycle">
+        🔄 CYCLE <span id="cycleDisplay">1</span> | DAY <span id="dayDisplay">0</span>/13
+    </div>
+
+    <div id="treeInfo">
+        <span class="close">✕</span>
+        <h3>🌲 Genetic Analysis</h3>
+        <div id="treeDetails"></div>
+    </div>
+
+
+
+    <script>
+        // CANVAS SETUP
+        const starC = document.getElementById('stars');
+        const auroraC = document.getElementById('aurora');
+        const forestBackC = document.getElementById('forestBack');
+        const forestMidC = document.getElementById('forestMid');
+        const forestFrontC = document.getElementById('forestFront');
+        const sensC = document.getElementById('sensors');
+
+        const sctx = starC.getContext('2d');
+        const actx = auroraC.getContext('2d');
+        const bctx = forestBackC.getContext('2d');
+        const mctx = forestMidC.getContext('2d');
+        const fctx = forestFrontC.getContext('2d');
+        const ctxs = sensC.getContext('2d');
+
+        function resize() {
+            starC.width = auroraC.width = forestBackC.width = forestMidC.width = forestFrontC.width = sensC.width = innerWidth;
+            starC.height = auroraC.height = forestBackC.height = forestMidC.height = forestFrontC.height = innerHeight;
+            sensC.height = 180;
+        }
+        addEventListener('resize', resize); resize();
+
+        // ЦИКЛІЧНА СИСТЕМА ТА ЧАС
+        const CYCLE_START = new Date('2026-01-01T00:00:00');
+        const CYCLE_LENGTH = 13;
+        let currentCycle = 1;
+        let currentDay = 0;
+        let lastSavedDay = -1;
+
+        function getSeason() {
+            const m = new Date().getMonth(); // 0-11
+            if (m >= 2 && m <= 4) return { name: 'Spring', speed: 1.4, hueMod: 20 };
+            if (m >= 5 && m <= 7) return { name: 'Summer', speed: 1.2, hueMod: 0 };
+            if (m >= 8 && m <= 10) return { name: 'Autumn', speed: 0.8, hueMod: -40 };
+            return { name: 'Winter', speed: 0.6, hueMod: 180 };
+        }
+
+        // PARALLAX
+        let mouseX = 0.5, mouseY = 0.5;
+        let targetMouseX = 0.5, targetMouseY = 0.5;
+        addEventListener('mousemove', (e) => {
+            targetMouseX = e.clientX / innerWidth;
+            targetMouseY = e.clientY / innerHeight;
+        });
+        function updateParallax() {
+            mouseX += (targetMouseX - mouseX) * 0.05;
+            mouseY += (targetMouseY - mouseY) * 0.05;
+        }
+
+        let timeSpeed = 1;
+
+        // STARS
+        const stars = Array.from({ length: 500 }, () => ({
+            x: Math.random(), y: Math.random(),
+            z: Math.random() * 0.8 + 0.2,
+            twinkle: Math.random() * Math.PI * 2,
+            speed: 0.3 + Math.random() * 0.7,
+            layer: Math.random() < 0.3 ? 'back' : Math.random() < 0.6 ? 'mid' : 'front'
+        }));
+
+        function drawStars() {
+            sctx.clearRect(0, 0, starC.width, starC.height);
+            stars.forEach(s => {
+                s.y += 0.0002 * s.speed * (1 + s.z * 2) * timeSpeed;
+                if (s.y > 1) s.y = -0.01;
+                s.twinkle += 0.03 * timeSpeed;
+                const parallaxFactor = s.layer === 'back' ? 0.02 : s.layer === 'mid' ? 0.05 : 0.1;
+                const px = s.x + (mouseX - 0.5) * parallaxFactor;
+                const py = s.y + (mouseY - 0.5) * parallaxFactor * 0.5;
+                const brightness = 0.3 + s.z * 0.5 + Math.sin(s.twinkle) * 0.2;
+                sctx.globalAlpha = brightness;
+                sctx.fillStyle = "#fff";
+                sctx.beginPath();
+                sctx.arc(px * starC.width, py * starC.height, s.z * 1.8, 0, Math.PI * 2);
+                sctx.fill();
+            });
+        }
+
+        // NOAA DATA
+        let ssn = 0, protonFlux = 0, kpIndex = 0, solarWind = 400, bz = 0, electronFlux = 0;
+        let radiationLevel = 0, stormLevel = 0, auroraActive = false;
+        let recentFlare = { class: 'None', time: '' };
+
+        async function updateSpaceWeather() {
+            try {
+                const rSSN = await fetch('https://services.swpc.noaa.gov/json/solar-cycle/predicted-solar-cycle.json');
+                const dSSN = await rSSN.json();
+                ssn = dSSN[dSSN.length - 1]?.predicted_ssn || 10;
+
+                try {
+                    const rProton = await fetch('https://services.swpc.noaa.gov/json/goes/primary/integral-protons-plot-6-hour.json');
+                    const dProton = await rProton.json();
+                    if (dProton?.length) protonFlux = parseFloat(dProton[dProton.length - 1].flux) || 1;
+                } catch (e) { protonFlux = 1 + Math.random() * 5; }
+
+                const rFlare = await fetch('https://services.swpc.noaa.gov/json/goes/primary/xray-flares-7-day.json');
+                const flares = await rFlare.json();
+                if (flares?.length) {
+                    const latest = flares[flares.length - 1];
+                    recentFlare = { class: latest.current_class || latest.max_class || 'C0.0', time: latest.peak_time || latest.time_tag || '' };
+                    document.getElementById('flare').textContent = recentFlare.class;
+                }
+
+                try {
+                    const rKp = await fetch('https://services.swpc.noaa.gov/json/planetary_k_index_1m.json');
+                    const dKp = await rKp.json();
+                    if (dKp?.length) kpIndex = parseFloat(dKp[dKp.length - 1].kp_index) || 0;
+                } catch (e) { kpIndex = Math.random() * 3; }
+
+                try {
+                    const rWind = await fetch('https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json');
+                    const dWind = await rWind.json();
+                    if (dWind?.length) {
+                        solarWind = parseFloat(dWind[dWind.length - 1].wind_speed) || 400;
+                        bz = parseFloat(dWind[dWind.length - 1].bz) || 0;
+                    }
+                } catch (e) { solarWind = 350 + Math.random() * 200; bz = (Math.random() - 0.5) * 20; }
+
+                try {
+                    const rElectron = await fetch('https://services.swpc.noaa.gov/json/goes/primary/integral-electrons-plot-6-hour.json');
+                    const dElectron = await rElectron.json();
+                    if (dElectron?.length) electronFlux = parseFloat(dElectron[dElectron.length - 1].flux) || 100;
+                } catch (e) { electronFlux = 100 + Math.random() * 900; }
+
+                let flareBoost = recentFlare.class.startsWith('X') ? 0.9 : recentFlare.class.startsWith('M') ? 0.5 : recentFlare.class.startsWith('C') ? 0.15 : 0;
+                radiationLevel = Math.min(1, (Math.log10(protonFlux + 1) / 5) + flareBoost * 0.7);
+                stormLevel = Math.min(1, (kpIndex / 9) + (bz < 0 ? Math.abs(bz) / 20 : 0) * 0.3);
+                auroraActive = kpIndex >= 5 || (kpIndex >= 3 && bz < -5);
+
+                document.getElementById('ssn').textContent = ssn.toFixed(1);
+                document.getElementById('proton').textContent = protonFlux.toFixed(2);
+                document.getElementById('kp').textContent = kpIndex.toFixed(1);
+                document.getElementById('wind').textContent = solarWind.toFixed(0);
+                document.getElementById('bz').textContent = bz.toFixed(1);
+                document.getElementById('electron').textContent = electronFlux.toFixed(0);
+                document.getElementById('rad').textContent = radiationLevel < 0.2 ? 'Low' : radiationLevel < 0.5 ? 'Moderate' : radiationLevel < 0.8 ? 'High' : 'Severe';
+                document.getElementById('storm').textContent = stormLevel < 0.2 ? 'Calm' : stormLevel < 0.5 ? 'Active' : stormLevel < 0.8 ? 'Storm' : 'Severe Storm';
+                document.getElementById('aurora').textContent = auroraActive ? 'Active' : 'Inactive';
+            } catch (e) { console.log('Weather error:', e); }
+        }
+        updateSpaceWeather();
+        setInterval(updateSpaceWeather, 600000);
+
+        // AURORA
+        const auroraWaves = Array.from({ length: 8 }, (_, i) => ({ offset: i * 0.15, speed: 0.0008 + i * 0.0002, amplitude: 40 + i * 15, phase: Math.random() * Math.PI * 2 }));
+        function drawAurora() {
+            actx.clearRect(0, 0, auroraC.width, auroraC.height);
+            if (!auroraActive && stormLevel < 0.3) return;
+            const intensity = Math.max(stormLevel, auroraActive ? 0.6 : 0);
+            const time = Date.now() * 0.001;
+            auroraWaves.forEach((wave, idx) => {
+                wave.phase += wave.speed * timeSpeed;
+                const gradient = actx.createLinearGradient(0, 0, 0, auroraC.height * 0.5);
+                const hue1 = 140 + Math.sin(time * 0.3 + idx) * 40;
+                const hue2 = 200 + Math.cos(time * 0.4 + idx) * 60;
+                gradient.addColorStop(0, `hsla(${hue1}, 80%, 60%, ${intensity * 0.15})`);
+                gradient.addColorStop(0.5, `hsla(${hue2}, 90%, 50%, ${intensity * 0.25})`);
+                gradient.addColorStop(1, `hsla(${hue1}, 70%, 40%, 0)`);
+                actx.fillStyle = gradient;
+                actx.beginPath(); actx.moveTo(0, auroraC.height * 0.3);
+                for (let x = 0; x <= auroraC.width; x += 10) {
+                    const y = auroraC.height * 0.3 + Math.sin(x * 0.01 + wave.phase) * wave.amplitude * intensity + Math.sin(x * 0.005 + wave.phase * 1.5) * wave.amplitude * 0.5 * intensity;
+                    actx.lineTo(x, y);
+                }
+                actx.lineTo(auroraC.width, 0); actx.lineTo(0, 0); actx.closePath(); actx.fill();
+            });
+        }
+
+        // TREE LOGIC
+        class CosmicTree {
+            constructor(x, layer, generation = 1, memory = 0) {
+                this.x = x;
+                this.layer = layer;
+                this.generation = generation;
+                this.cycleMemory = memory;
+                this.mutate();
+                this.age = 0.1;
+                this.radiationDamage = 0;
+                this.stormEnergy = 0;
+                this.scale = layer === 'back' ? 0.6 : layer === 'mid' ? 0.85 : 1.0;
+                this.opacity = layer === 'back' ? 0.4 : layer === 'mid' ? 0.7 : 1.0;
+            }
+
+            mutate() {
+                this.type = Math.floor(Math.random() * 4);
+                this.maxAge = [5, 4.5, 6, 5.5][this.type] + Math.random() * 2;
+                this.branchAngle = [0.55, 0.7, 0.45, 0.8][this.type] + (Math.random() - 0.5) * 0.2;
+                this.phase = Math.random() * Math.PI * 2;
+            }
+
+            grow() {
+                const season = getSeason();
+                let growthSpeed = 0.003 * (0.3 + ssn / 150 + solarWind / 2000) * season.speed * timeSpeed;
+                if (recentFlare.class.startsWith('M')) growthSpeed *= 1.5;
+                if (recentFlare.class.startsWith('X')) growthSpeed *= 2.2;
+                
+                this.age += growthSpeed * (1 - this.radiationDamage * 0.5);
+                this.radiationDamage = Math.min(1, Math.max(0, this.radiationDamage + radiationLevel * 0.012 * timeSpeed - 0.003 * timeSpeed));
+                this.stormEnergy = Math.min(1, Math.max(0, this.stormEnergy + stormLevel * 0.02 * timeSpeed - 0.01 * timeSpeed));
+                this.age = Math.min(this.maxAge + this.cycleMemory * 0.5, this.age);
+            }
+
+            split() {
+                // Бінарний поділ: з великого дерева два маленьких
+                const offspring1 = new CosmicTree(this.x - 0.02 - Math.random() * 0.03, this.layer, this.generation + 1, this.cycleMemory + this.age * 0.2);
+                const offspring2 = new CosmicTree(this.x + 0.02 + Math.random() * 0.03, this.layer, this.generation + 1, this.cycleMemory + this.age * 0.2);
+                return [offspring1, offspring2];
+            }
+
+            draw(ctx) {
+                const season = getSeason();
+                const baseY = ctx.canvas.height * 0.78;
+                let len = (50 + this.type * 12 + this.cycleMemory * 10) * this.scale;
+                let angle = -Math.PI / 2;
+                const parallaxFactor = this.layer === 'back' ? 0.03 : this.layer === 'mid' ? 0.06 : 0.12;
+                let x = (this.x + (mouseX - 0.5) * parallaxFactor) * ctx.canvas.width;
+                let y = baseY + (mouseY - 0.5) * parallaxFactor * 50;
+
+                const rad = this.radiationDamage;
+                const storm = this.stormEnergy;
+
+                let hue = 130 + season.hueMod;
+                if (rad > 0.6) hue = 300 + rad * 60;
+                else if (storm > 0.5) hue = 180 + storm * 40;
+                else hue += (this.type * 20 - rad * 70 + storm * 30);
+
+                ctx.strokeStyle = `hsl(${hue}, ${75 + storm * 20}%, ${50 + rad * 25 + storm * 15}%)`;
+                ctx.globalAlpha = (0.7 + Math.sin(Date.now() * 0.0015 + this.phase) * 0.15) * this.opacity;
+
+                const segments = Math.floor(this.age * 1.5);
+                for (let i = 0; i < segments; i++) {
+                    const nx = x + Math.cos(angle) * len;
+                    const ny = y + Math.sin(angle) * len;
+                    ctx.lineWidth = len * 0.12 * (1 - rad * 0.3);
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
+                    angle += Math.sin(i * 1.9 + this.x * 15 + storm * 5) * this.branchAngle;
+                    x = nx; y = ny; len *= 0.67;
+                }
+
+                const crownSize = (8 + rad * 16 + storm * 12 + this.type * 3 + this.cycleMemory * 2) * this.scale;
+                ctx.fillStyle = `hsla(${hue}, 95%, ${70 + rad * 20}%, 0.8)`;
+                ctx.beginPath(); ctx.arc(x, y, crownSize, 0, Math.PI * 2); ctx.fill();
+
+                this.screenX = x; this.screenY = y; this.screenRadius = crownSize * 2.5;
+            }
+
+            getInfo() {
+                return `<b>Type:</b> ${['Branching', 'Crystal', 'Weeping', 'Spiral'][this.type]}<br><b>Gen:</b> ${this.generation}<br><b>Age:</b> ${this.age.toFixed(2)} / ${this.maxAge.toFixed(2)}<br><b>Memory:</b> ${this.cycleMemory.toFixed(2)}<br><b>Damage:</b> ${(this.radiationDamage * 100).toFixed(1)}%`;
+            }
+        }
+
+        let allTrees = [];
+        const treesBack = [], treesMid = [], treesFront = [];
+
+        function initForest() {
+            for (let i = 0; i < 25; i++) treesBack.push(new CosmicTree(Math.random(), 'back'));
+            for (let i = 0; i < 35; i++) treesMid.push(new CosmicTree(Math.random(), 'mid'));
+            for (let i = 0; i < 25; i++) treesFront.push(new CosmicTree(Math.random(), 'front'));
+            allTrees = [...treesBack, ...treesMid, ...treesFront];
+        }
+
+        // PARTICLES & WAVES
+        const particles = [], geoWaves = [];
+        function drawParticles(ctx, layer) {
+            particles.forEach((p, i) => {
+                if (p.layer !== layer) return;
+                p.x += p.vx * timeSpeed; p.y += p.vy * timeSpeed; p.life -= timeSpeed;
+                if (p.life <= 0) { particles.splice(i, 1); return; }
+                ctx.globalAlpha = p.life / 100;
+                ctx.fillStyle = p.type === 'radiation' ? '#c8f' : '#6cf';
+                ctx.fillRect(p.x, p.y, 2, 8);
+            });
+        }
+
+        // SENSORS
+        function drawSensors() {
+            ctxs.clearRect(0, 0, sensC.width, sensC.height);
+            const baseY = 140;
+            ctxs.fillStyle = '#ffd'; ctxs.font = '10px monospace';
+            ctxs.fillText('☀ SSN: ' + ssn.toFixed(0), 30, baseY + 20);
+            ctxs.fillText('⚡ RAD: ' + (radiationLevel * 100).toFixed(0) + '%', 150, baseY + 20);
+            ctxs.fillText('🌀 Kp: ' + kpIndex.toFixed(1), 270, baseY + 20);
+            ctxs.fillText('⌛ DAY: ' + currentDay + '/13', 400, baseY + 20);
+        }
+
+        // CYCLE LOGIC
+        function updateCycleSystem() {
+            const now = new Date();
+            const totalDays = Math.floor((now - CYCLE_START) / 86400000);
+            const newDay = totalDays % CYCLE_LENGTH;
+            currentCycle = Math.floor(totalDays / CYCLE_LENGTH) + 1;
+
+            if (totalDays !== lastSavedDay) {
+                saveState(); // Щоденне збереження о 00:00
+                lastSavedDay = totalDays;
+            }
+
+            if (newDay === 0 && currentDay === 12) {
+                // НОВИЙ ЦИКЛ: МУТАЦІЯ ТА ПОДІЛ
+                let newGeneration = [];
+                allTrees.forEach(t => {
+                    if (t.age > t.maxAge * 0.9) {
+                        newGeneration.push(...t.split());
+                    } else {
+                        t.mutate();
+                        t.age = 0.1;
+                        newGeneration.push(t);
+                    }
+                });
+                // Ліміт популяції для стабільності
+                if (newGeneration.length > 150) newGeneration = newGeneration.slice(0, 150);
+                
+                allTrees = newGeneration;
+                updateLayers();
+            }
+
+            currentDay = newDay;
+            const s = getSeason();
+            document.getElementById('day').textContent = currentDay;
+            document.getElementById('cycleNum').textContent = currentCycle;
+            document.getElementById('seasonName').textContent = s.name;
+            document.getElementById('treeCount').textContent = allTrees.length;
+            document.getElementById('cycleDisplay').textContent = currentCycle;
+            document.getElementById('dayDisplay').textContent = currentDay;
+        }
+
+        function updateLayers() {
+            treesBack.length = 0; treesMid.length = 0; treesFront.length = 0;
+            allTrees.forEach(t => {
+                if (t.layer === 'back') treesBack.push(t);
+                else if (t.layer === 'mid') treesMid.push(t);
+                else treesFront.push(t);
+            });
+        }
+
+        // PERSISTENCE
+        function saveState() {
+            const state = {
+                date: Date.now(),
+                trees: allTrees.map(t => ({
+                    x: t.x, layer: t.layer, gen: t.generation, age: t.age,
+                    mem: t.cycleMemory, rad: t.radiationDamage, storm: t.stormEnergy
+                }))
+            };
+            localStorage.setItem('eternalForestState', JSON.stringify(state));
+        }
+
+        function loadState() {
+            const saved = localStorage.getItem('eternalForestState');
+            if (saved) {
+                const state = JSON.parse(saved);
+                allTrees = state.trees.map(s => {
+                    const t = new CosmicTree(s.x, s.layer, s.gen, s.mem);
+                    t.age = s.age; t.radiationDamage = s.rad; t.stormEnergy = s.storm;
+                    return t;
+                });
+                updateLayers();
+            } else {
+                initForest();
+            }
+        }
+
+        forestFrontC.addEventListener('click', (e) => {
+            const rect = forestFrontC.getBoundingClientRect();
+            const clickX = e.clientX - rect.left, clickY = e.clientY - rect.top;
+            let closest = null, minDist = Infinity;
+            allTrees.forEach(t => {
+                if (t.screenX) {
+                    const d = Math.sqrt((t.screenX - clickX)**2 + (t.screenY - clickY)**2);
+                    if (d < t.screenRadius && d < minDist) { closest = t; minDist = d; }
+                }
+            });
+            if (closest) {
+                document.getElementById('treeDetails').innerHTML = closest.getInfo();
+                document.getElementById('treeInfo').style.display = 'block';
+            }
+        });
+        document.querySelector('#treeInfo .close').onclick = () => document.getElementById('treeInfo').style.display = 'none';
+
+        // MAIN LOOP
+        function loop() {
+            updateParallax();
+            updateCycleSystem();
+            drawStars();
+            drawAurora();
+            drawSensors();
+
+            bctx.clearRect(0,0,innerWidth,innerHeight);
+            mctx.clearRect(0,0,innerWidth,innerHeight);
+            fctx.clearRect(0,0,innerWidth,innerHeight);
+
+            treesBack.forEach(t => { t.grow(); t.draw(bctx); });
+            treesMid.forEach(t => { t.grow(); t.draw(mctx); });
+            treesFront.forEach(t => { t.grow(); t.draw(fctx); });
+
+            drawParticles(mctx, 'mid');
+            drawParticles(fctx, 'front');
+
+            requestAnimationFrame(loop);
+        }
+
+        loadState();
+        setInterval(saveState, 30000);
+        loop();
+    </script>
+</body>
+</html>
